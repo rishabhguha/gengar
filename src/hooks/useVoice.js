@@ -1,13 +1,15 @@
 import { useRef, useCallback } from 'react';
-import { ELEVENLABS_MODEL, LOCAL_STORAGE_KEYS } from '../game/constants.js';
+import { ELEVENLABS_MODEL, LOCAL_STORAGE_KEYS, DEFAULT_API_KEY, DEFAULT_VOICE_ID } from '../game/constants.js';
 
 export function useVoice() {
   const cacheRef = useRef(new Map()); // text → blob URL
   const currentAudioRef = useRef(null);
+  const _apiKey  = localStorage.getItem(LOCAL_STORAGE_KEYS.API_KEY)  || DEFAULT_API_KEY;
+  const _voiceId = localStorage.getItem(LOCAL_STORAGE_KEYS.VOICE_ID) || DEFAULT_VOICE_ID;
   const configRef = useRef({
-    apiKey: localStorage.getItem(LOCAL_STORAGE_KEYS.API_KEY) || '',
-    voiceId: localStorage.getItem(LOCAL_STORAGE_KEYS.VOICE_ID) || '',
-    useElevenLabs: false,
+    apiKey: _apiKey,
+    voiceId: _voiceId,
+    useElevenLabs: !!(_apiKey && _voiceId && _voiceId !== 'custom'),
   });
 
   const setConfig = useCallback((apiKey, voiceId) => {
@@ -73,7 +75,8 @@ export function useVoice() {
     );
 
     if (!response.ok) {
-      throw new Error(`ElevenLabs error: ${response.status}`);
+      const body = await response.text().catch(() => '');
+      throw new Error(`ElevenLabs error ${response.status}: ${body}`);
     }
 
     const buffer = await response.arrayBuffer();
@@ -99,7 +102,7 @@ export function useVoice() {
         await speakElevenLabs(text);
         return;
       } catch (err) {
-        console.warn('ElevenLabs failed, falling back to Web Speech:', err);
+        console.error('ElevenLabs failed, falling back to Web Speech API:', err);
         configRef.current.useElevenLabs = false;
       }
     }

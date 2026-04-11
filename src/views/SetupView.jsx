@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useGame } from '../context/GameContext.jsx';
 import { useVoiceContext } from '../context/VoiceContext.jsx';
-import { PRESET_VOICES, LOCAL_STORAGE_KEYS } from '../game/constants.js';
+import { PRESET_VOICES, LOCAL_STORAGE_KEYS, DEFAULT_API_KEY, DEFAULT_VOICE_ID } from '../game/constants.js';
 
 const FACTION_SPLITS = {
   9:  '6 Founding · 2 Vultures · 1 Vanilla',
@@ -27,8 +27,8 @@ export default function SetupView() {
     } catch {/* ignore */}
     return Array(9).fill('');
   });
-  const [apiKey,       setApiKey]       = useState(() => localStorage.getItem(LOCAL_STORAGE_KEYS.API_KEY)  || '');
-  const [voiceId,      setVoiceId]      = useState(() => localStorage.getItem(LOCAL_STORAGE_KEYS.VOICE_ID) || '');
+  const [apiKey,       setApiKey]       = useState(() => localStorage.getItem(LOCAL_STORAGE_KEYS.API_KEY)  || DEFAULT_API_KEY);
+  const [voiceId,      setVoiceId]      = useState(() => localStorage.getItem(LOCAL_STORAGE_KEYS.VOICE_ID) || DEFAULT_VOICE_ID);
   const [customVoice,  setCustomVoice]  = useState('');
   const [showVoice,    setShowVoice]    = useState(false);
   const [error,        setError]        = useState('');
