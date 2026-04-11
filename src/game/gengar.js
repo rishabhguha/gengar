@@ -159,12 +159,15 @@ export function roundStart(roundNumber, timeMinutes) {
   return pick(lines);
 }
 
-export function roundStartWithMessages(roundNumber, timeMinutes, eaMsg, peonMsg) {
-  let text = `Round ${roundNumber}. Before we resume the damage, a few messages.`;
-  if (eaMsg) text += ` For the EA: ${eaMsg}`;
-  if (peonMsg) text += ` For the Peon: ${peonMsg}`;
+export function roundStartWithMessages(roundNumber, timeMinutes, eaMsg) {
+  let text = `Round ${roundNumber}. Before we resume the damage, a message.`;
+  if (eaMsg) text += ` ${eaMsg}`;
   text += ` You have ${timeMinutes} minutes. Do try to make something of yourselves.`;
   return text;
+}
+
+export function roundStartWithPriorEvent(roundNumber, timeMinutes, summary) {
+  return `Round ${roundNumber}. A brief reminder of what the room did to itself last time: ${summary}. You have ${timeMinutes} minutes.`;
 }
 
 // ── Submission phase ────────────────────────────────────────────────────────
@@ -179,15 +182,28 @@ export const HR_VOTE_NONE = 'Very well. Silence it is.';
 
 export const HR_VOTE_CAST = 'A final voice has been cast.';
 
+// ── Threat target announcement ──────────────────────────────────────────────
+
+const THREAT_NAMED_LINES = [
+  'Ooh. {Name}. {Name}, you have been noted.',
+  '{Name}. How direct. The room has heard you.',
+  '{Name}. A bold little declaration.',
+  '{Name}. Noted. Very public of you.',
+  'Ooh. {Name}. Interesting.',
+  '{Name}. Careful, careful. But noted.',
+];
+
+export function threatNamed(targetName) {
+  const line = pick(THREAT_NAMED_LINES);
+  return line.replace(/\{Name\}/g, targetName);
+}
+
 // ── Delayed messages ────────────────────────────────────────────────────────
 
-export const EA_POSITIVE = 'A message for the EA: yes.';
-export const EA_NEGATIVE = 'A message for the EA: no.';
-
-export function peonPositive(targetName) {
-  return `A message for the Peon: yes, on ${targetName}.`;
+export function eaPositive(targetName) {
+  return `A message for the EA: yes, on ${targetName}.`;
 }
-export const PEON_NEGATIVE = 'A message for the Peon: no.';
+export const EA_NEGATIVE = 'A message for the EA: no.';
 
 // ── End-of-round announcements ──────────────────────────────────────────────
 

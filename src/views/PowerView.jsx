@@ -1,37 +1,50 @@
 import { useState } from 'react';
-import { useGame, getCurrentCallPlayer } from '../context/GameContext.jsx';
-import { TARGET } from '../game/constants.js';
+import { useGame, getCurrentCallPlayer, getLiveMajorityThreshold } from '../context/GameContext.jsx';
+import { TARGET, FREQ, MAX_ROUNDS } from '../game/constants.js';
 import { getRoleDef, effectiveRole, effectiveTargetingRule } from '../game/roles.js';
+
+function freqLabel(freq) {
+  switch (freq) {
+    case FREQ.EVERY_ROUND: return 'Every round';
+    case FREQ.ONCE:        return 'Once per game';
+    case FREQ.TWICE:       return 'Twice per game';
+    case FREQ.PASSIVE:     return 'Passive';
+    default:               return '';
+  }
+}
 
 export default function PowerView() {
   const { state, dispatch } = useGame();
   const actor = getCurrentCallPlayer(state);
+  const threshold     = getLiveMajorityThreshold(state);
+  const activePlayers = state.players.filter(p => !p.isHighRisk).length;
   if (!actor) return null;
 
-  // Intern sees their false-role's power but can still submit
-  const isIntern     = actor.role === 'Intern';
-  const displayRole  = isIntern ? (actor.shownRole ?? actor.role)
-                     : effectiveRole(actor, state.jealousCoSHeldRole);
-  const def          = getRoleDef(displayRole);
-  const rule         = isIntern
+  const isIntern    = actor.role === 'Intern';
+  const displayRole = isIntern
+    ? (actor.shownRole ?? actor.role)
+    : effectiveRole(actor, state.jealousCoSHeldRole);
+  const def  = getRoleDef(displayRole);
+  const rule = isIntern
     ? (getRoleDef(actor.shownRole ?? actor.role)?.targetingRule ?? TARGET.NONE)
     : effectiveTargetingRule(actor, state.jealousCoSHeldRole);
 
-  const isPassive    = rule === TARGET.NONE;
-  const isTwoTarget  = rule === TARGET.TWO_ACTIVE;
+  const isPassive   = rule === TARGET.NONE;
+  const isTwoTarget = rule === TARGET.TWO_ACTIVE;
+  const canSave     = !isPassive && (def?.frequency === FREQ.ONCE || def?.frequency === FREQ.TWICE);
 
-  // Compute valid targets
   const validTargets = (() => {
     if (isPassive) return [];
-    if (rule === TARGET.ANY_HR)        return state.players.filter(p => p.isHighRisk);
-    if (rule === TARGET.ANY_ACTIVE)    return state.players.filter(p => !p.isHighRisk && p.id !== actor.id);
+    if (rule === TARGET.ANY_HR)         return state.players.filter(p => p.isHighRisk);
+    if (rule === TARGET.ANY_ACTIVE)     return state.players.filter(p => !p.isHighRisk && p.id !== actor.id);
     if (rule === TARGET.SELF_OR_ACTIVE) return state.players.filter(p => !p.isHighRisk);
-    if (rule === TARGET.TWO_ACTIVE)    return state.players.filter(p => !p.isHighRisk && p.id !== actor.id);
+    if (rule === TARGET.TWO_ACTIVE)     return state.players.filter(p => !p.isHighRisk && p.id !== actor.id);
     return [];
   })();
 
   const [singleTarget, setSingleTarget] = useState(null);
   const [twoTargets,   setTwoTargets]   = useState([]);
+  const [showInfo,     setShowInfo]     = useState(false);
 
   function toggleTwo(id) {
     setTwoTargets(prev =>
@@ -53,83 +66,125 @@ export default function PowerView() {
     dispatch({ type: 'SUBMIT_POWER', payload: { targets } });
   }
 
-  function handleSkip() {
+  function handleSave() {
     dispatch({ type: 'SUBMIT_POWER', payload: { targets: null } });
   }
 
   const canSubmit = isPassive || (isTwoTarget ? twoTargets.length === 2 : singleTarget != null);
 
+  const confirmLabel = (() => {
+    if (isPassive)   return 'Continue';
+    if (!canSubmit)  return isTwoTarget ? `Choose 2 (${twoTargets.length}/2)` : 'Choose a target';
+    if (isTwoTarget) return 'Confirm';
+    return `Use on ${state.players.find(p => p.id === singleTarget)?.name}`;
+  })();
+
   return (
-    <div className="view">
-      <div className="round-badge">Private Move</div>
-      <h2 className="view-title" style={{ marginBottom: 4 }}>Your private little move.</h2>
-      <p className="info-text" style={{ marginBottom: 12 }}>
-        {actor.name} · {displayRole}
-      </p>
-
-      {def?.powerDescription && (
-        <div className="power-box" style={{ marginBottom: 16 }}>
-          <div className="power-label">Your power</div>
-          <p>{def.powerDescription}</p>
+    <div className="layout-call">
+      {/* ── Left panel ── */}
+      <div className="panel-left">
+        <div className="panel-left__stats">
+          <div className="panel-left__stat-row">
+            <span className="panel-left__stat-label">Round</span>
+            <span className="panel-left__stat-value">{state.round.number} / {MAX_ROUNDS}</span>
+          </div>
+          <div className="panel-left__stat-row">
+            <span className="panel-left__stat-label">Active</span>
+            <span className="panel-left__stat-value">{activePlayers}</span>
+          </div>
+          <div className="panel-left__stat-row">
+            <span className="panel-left__stat-label">Majority</span>
+            <span className="panel-left__stat-value panel-left__stat-value--accent">{threshold}</span>
+          </div>
+          <div className="panel-left__stat-row">
+            <span className="panel-left__stat-label">Turn</span>
+            <span className="panel-left__stat-value">{state.round.callIndex + 1} / {state.round.callOrder.length}</span>
+          </div>
         </div>
-      )}
+        <div className="panel-left__badge">Private move</div>
+        <div className="panel-left__name">{actor.name}</div>
+        <div className="panel-left__role">{displayRole}</div>
+        {def && <div className="panel-left__freq">{freqLabel(def.frequency)}</div>}
+        {def?.powerDescription && (
+          <button className="panel-left__info-btn" onClick={() => setShowInfo(true)}>
+            View power
+          </button>
+        )}
+      </div>
 
-      {isPassive ? (
-        <div className="card" style={{ textAlign: 'center', color: 'var(--text-dim)' }}>
-          Your role is passive. No power to submit.
+      {/* ── Right panel ── */}
+      <div className="panel-right panel-right--power">
+        <div className="phase-banner phase-banner--power">Private Move</div>
+        <div className="panel-right__header">
+          <span className="panel-right__label">
+            {isPassive ? 'No power to use' : isTwoTarget ? 'Choose 2 players' : 'Choose your target'}
+          </span>
+          {isTwoTarget && (
+            <span className="panel-right__sub">{twoTargets.length} / 2 selected</span>
+          )}
         </div>
-      ) : isTwoTarget ? (
-        <div>
-          <p className="info-text" style={{ marginBottom: 8 }}>Choose exactly 2 players:</p>
-          <div className="target-list">
+
+        {isPassive ? (
+          <div className="panel-right__empty">Your role is passive. Nothing to do this round.</div>
+        ) : validTargets.length === 0 ? (
+          <div className="panel-right__empty">No valid targets available.</div>
+        ) : isTwoTarget ? (
+          <div className="target-grid">
             {validTargets.map(t => (
               <button
                 key={t.id}
-                className={`target-btn ${twoTargets.includes(t.id) ? 'target-btn--selected' : ''} ${
+                className={`target-btn ${twoTargets.includes(t.id) ? 'target-btn--selected-power' : ''} ${
                   !twoTargets.includes(t.id) && twoTargets.length >= 2 ? 'target-btn--disabled' : ''
                 }`}
                 onClick={() => toggleTwo(t.id)}
                 disabled={!twoTargets.includes(t.id) && twoTargets.length >= 2}
               >
-                {t.name}
-                {twoTargets.includes(t.id) && <span style={{ marginLeft: 8 }}>✓</span>}
+                <span className="target-btn__name">{t.name}</span>
+                {twoTargets.includes(t.id) && <span className="target-btn__check">✓</span>}
               </button>
             ))}
           </div>
-        </div>
-      ) : (
-        <div className="target-list">
-          {validTargets.map(t => (
-            <button
-              key={t.id}
-              className={`target-btn ${singleTarget === t.id ? 'target-btn--selected' : ''}`}
-              onClick={() => setSingleTarget(t.id)}
-            >
-              {t.name}
+        ) : (
+          <div className="target-grid">
+            {validTargets.map(t => (
+              <button
+                key={t.id}
+                className={`target-btn ${singleTarget === t.id ? 'target-btn--selected-power' : ''}`}
+                onClick={() => setSingleTarget(t.id)}
+              >
+                <span className="target-btn__name">{t.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="panel-right__confirm">
+          {canSave && (
+            <button className="btn-ghost" onClick={handleSave}>
+              Save for later
             </button>
-          ))}
-          {validTargets.length === 0 && (
-            <p className="info-text" style={{ textAlign: 'center' }}>No valid targets right now.</p>
           )}
+          <button
+            className="btn-primary"
+            style={{ flex: 1 }}
+            disabled={!canSubmit}
+            onClick={handleSubmit}
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+
+      {/* ── Info modal ── */}
+      {showInfo && def && (
+        <div className="info-modal-overlay" onClick={() => setShowInfo(false)}>
+          <div className="info-modal" onClick={e => e.stopPropagation()}>
+            <div className="info-modal__role">{displayRole}</div>
+            <p className="info-modal__text">{def.powerDescription}</p>
+            <button className="btn-primary" onClick={() => setShowInfo(false)}>Got it</button>
+          </div>
         </div>
       )}
-
-      <div className="spacer" />
-      <div className="sticky-bottom" style={{ display: 'flex', gap: 10 }}>
-        {!isPassive && (
-          <button className="btn-ghost" style={{ flex: '0 0 auto', padding: '0 20px' }} onClick={handleSkip}>
-            Skip
-          </button>
-        )}
-        <button
-          className="btn-primary"
-          style={{ flex: 1 }}
-          disabled={!canSubmit}
-          onClick={handleSubmit}
-        >
-          {isPassive ? 'Continue' : canSubmit ? 'Confirm Power' : 'Choose target'}
-        </button>
-      </div>
     </div>
   );
 }

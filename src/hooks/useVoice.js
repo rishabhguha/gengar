@@ -1,11 +1,18 @@
 import { useRef, useCallback } from 'react';
-import { ELEVENLABS_MODEL, LOCAL_STORAGE_KEYS, DEFAULT_API_KEY, DEFAULT_VOICE_ID } from '../game/constants.js';
+import {
+  ELEVENLABS_MODEL,
+  LOCAL_STORAGE_KEYS,
+  DEFAULT_API_KEY,
+  DEFAULT_VOICE_ID,
+} from '../game/constants.js';
 
 export function useVoice() {
   const cacheRef = useRef(new Map()); // text → blob URL
   const currentAudioRef = useRef(null);
-  const _apiKey  = localStorage.getItem(LOCAL_STORAGE_KEYS.API_KEY)  || DEFAULT_API_KEY;
-  const _voiceId = localStorage.getItem(LOCAL_STORAGE_KEYS.VOICE_ID) || DEFAULT_VOICE_ID;
+  const _apiKey =
+    localStorage.getItem(LOCAL_STORAGE_KEYS.API_KEY) || DEFAULT_API_KEY;
+  const _voiceId =
+    localStorage.getItem(LOCAL_STORAGE_KEYS.VOICE_ID) || DEFAULT_VOICE_ID;
   const configRef = useRef({
     apiKey: _apiKey,
     voiceId: _voiceId,
@@ -34,13 +41,46 @@ export function useVoice() {
         resolve();
         return;
       }
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 0.95;
-      utterance.pitch = 1.0;
-      utterance.onend = resolve;
-      utterance.onerror = resolve;
-      window.speechSynthesis.speak(utterance);
+
+      // Split into paragraphs — each gets its own utterance with a 350ms gap
+      const paragraphs = text
+        .split(/\n\n+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const getVoice = () => {
+        const voices = window.speechSynthesis.getVoices();
+        return (
+          voices.find((v) =>
+            /Daniel|Samantha|Google UK English Male|Alex/.test(v.name),
+          ) ?? null
+        );
+      };
+
+      let idx = 0;
+      function speakNext() {
+        if (idx >= paragraphs.length) {
+          resolve();
+          return;
+        }
+        const utterance = new SpeechSynthesisUtterance(paragraphs[idx++]);
+        utterance.rate = 0.73;
+        utterance.pitch = 0.95;
+        const v = getVoice();
+        if (v) utterance.voice = v;
+        utterance.onend = () => setTimeout(speakNext, 500);
+        utterance.onerror = () => setTimeout(speakNext, 500);
+        window.speechSynthesis.speak(utterance);
+      }
+
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length > 0) {
+        speakNext();
+      } else {
+        window.speechSynthesis.addEventListener('voiceschanged', speakNext, {
+          once: true,
+        });
+      }
     });
   }, []);
 
@@ -71,7 +111,7 @@ export function useVoice() {
           model_id: ELEVENLABS_MODEL,
           voice_settings: { stability: 0.5, similarity_boost: 0.75 },
         }),
-      }
+      },
     );
 
     if (!response.ok) {
@@ -93,31 +133,44 @@ export function useVoice() {
     });
   }, []);
 
-  const speak = useCallback(async (text) => {
-    if (!text) return;
-    cancelCurrent();
+  const speak = useCallback(
+    async (text) => {
+      if (!text) return;
+      cancelCurrent();
 
-    if (configRef.current.useElevenLabs) {
-      try {
-        await speakElevenLabs(text);
-        return;
-      } catch (err) {
-        console.error('ElevenLabs failed, falling back to Web Speech API:', err);
-        configRef.current.useElevenLabs = false;
+      if (configRef.current.useElevenLabs) {
+        try {
+          await speakElevenLabs(text);
+          return;
+        } catch (err) {
+          console.error(
+            'ElevenLabs failed, falling back to Web Speech API:',
+            err,
+          );
+          configRef.current.useElevenLabs = false;
+        }
       }
-    }
 
-    await speakWebSpeech(text);
-  }, [cancelCurrent, speakElevenLabs, speakWebSpeech]);
+      await speakWebSpeech(text);
+    },
+    [cancelCurrent, speakElevenLabs, speakWebSpeech],
+  );
 
-  const preloadAnnouncements = useCallback(async (playerNames) => {
-    if (!configRef.current.useElevenLabs) return;
-    const texts = playerNames.map(name => `${name}, please come to the screen.`);
-    await Promise.allSettled(texts.map(text => speakElevenLabs(text).catch(() => {})));
-  }, [speakElevenLabs]);
+  const preloadAnnouncements = useCallback(
+    async (playerNames) => {
+      if (!configRef.current.useElevenLabs) return;
+      const texts = playerNames.map(
+        (name) => `${name}, please come to the screen.`,
+      );
+      await Promise.allSettled(
+        texts.map((text) => speakElevenLabs(text).catch(() => {})),
+      );
+    },
+    [speakElevenLabs],
+  );
 
   const clearCache = useCallback(() => {
-    cacheRef.current.forEach(url => URL.revokeObjectURL(url));
+    cacheRef.current.forEach((url) => URL.revokeObjectURL(url));
     cacheRef.current.clear();
   }, []);
 

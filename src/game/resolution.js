@@ -39,8 +39,8 @@ export function checkWinCondition(players, finalStateThreshold, roundNumber) {
     return { winner: FACTIONS.VULTURES, details: { foundingCount, vultureCount, vanillaCount } };
   }
 
-  // Exact tie with no Vanilla — edge case, treat as no result yet
-  return null;
+  // Exact tie with no Vanilla — status quo: founding team holds
+  return { winner: FACTIONS.FOUNDING, details: { foundingCount, vultureCount, vanillaCount } };
 }
 
 // ── Main resolution function ───────────────────────────────────────────────
@@ -51,13 +51,13 @@ export function checkWinCondition(players, finalStateThreshold, roundNumber) {
 //   threatVotes  — { [voterId]: targetId | null }    null = "No one"
 //   powerTargets — { [actorId]: targetId | [id,id] } array for TWO_ACTIVE roles
 //   hrVotes      — { [voterId]: targetId | null }    HR players' final votes
-// gameState      — { permanentlyProtectedId, jealousCoSHeldRole }
+// gameState      — { jealousCoSHeldRole }
 //
 // Returns resolutionResult (see bottom of function)
 
 export function resolveRound(players, round, gameState) {
   const { threatVotes = {}, powerTargets = {}, hrVotes = {} } = round;
-  const { permanentlyProtectedId, jealousCoSHeldRole } = gameState;
+  const { jealousCoSHeldRole } = gameState;
 
   // Mutable working copies
   let pts = {};
@@ -99,7 +99,6 @@ export function resolveRound(players, round, gameState) {
   const cfoP      = find('CFO');
   const cosP      = find('Chief of Staff');
   const eaP       = find('EA Who Is In Love');
-  const peonP     = find('Peon');
   const loanP     = findByRole('Loan Shark');
   const fcP       = find('Friendly Competitor');
   const mediaP    = findByRole('Media');
@@ -114,8 +113,10 @@ export function resolveRound(players, round, gameState) {
   }
 
   // ── Step 5: Suckerberg swap ───────────────────────────────────────────────
+  let suckerSwap = null;
   if (suckerP && !suckerbergBlocked && Array.isArray(pts[suckerP.id]) && pts[suckerP.id].length === 2) {
     const [t1, t2] = pts[suckerP.id];
+    suckerSwap = { actorId: suckerP.id, t1, t2 }; // record before swap for audit log
     // Consume one charge
     newPlayers = newPlayers.map(p =>
       p.id === suckerP.id ? { ...p, powerCharges: p.powerCharges - 1 } : p
@@ -124,6 +125,9 @@ export function resolveRound(players, round, gameState) {
     const saved2 = pts[t2] ?? null;
     pts[t1] = saved2;
     pts[t2] = saved1;
+    // Null out self-targets created by the swap — powers cannot apply to self
+    if (pts[t1] === t1) pts[t1] = null;
+    if (pts[t2] === t2) pts[t2] = null;
   }
 
   // ── Step 6: Remaining IT Guy blocks ──────────────────────────────────────
@@ -144,15 +148,6 @@ export function resolveRound(players, round, gameState) {
 
   // ── Step 8: Non-hostile Founding modifiers ────────────────────────────────
 
-  // Minority Co-Founder — set permanent protection
-  let newPermanentlyProtectedId = permanentlyProtectedId;
-  if (mcfP && pts[mcfP.id] != null && typeof pts[mcfP.id] === 'number') {
-    newPermanentlyProtectedId = pts[mcfP.id];
-    newPlayers = newPlayers.map(p =>
-      p.id === mcfP.id ? { ...p, powerCharges: 0 } : p
-    );
-  }
-
   // Head HR — record target for threshold adjustment
   const headHRTargetId = (headHRP && typeof pts[headHRP.id] === 'number')
     ? pts[headHRP.id] : null;
@@ -160,6 +155,10 @@ export function resolveRound(players, round, gameState) {
   // Manager — record target for vote doubling
   const managerTargetId = (managerP && typeof pts[managerP.id] === 'number')
     ? pts[managerP.id] : null;
+
+  // Minority Co-Founder — vote doubling (same mechanic as Manager)
+  const mcfTargetId = (mcfP && !blockedIds.has(mcfP.id) && typeof pts[mcfP.id] === 'number')
+    ? pts[mcfP.id] : null;
 
   // Guard — queue restore, consume charge
   let guardTargetId = null;
@@ -207,31 +206,11 @@ export function resolveRound(players, round, gameState) {
     cosResult = f1 === f2 ? 'Same' : 'Different';
   }
 
-  // EA — store outgoing for next round
-  const outgoingEABase = (eaP && typeof pts[eaP.id] === 'number')
-    ? { watcherId: eaP.id, targetId: pts[eaP.id] } : null;
-
-  // Peon — store outgoing for next round
-  const outgoingPeonBase = (peonP && typeof pts[peonP.id] === 'number')
-    ? { watcherId: peonP.id, targetId: pts[peonP.id] } : null;
-
-  // Compute EA result: was the target targeted by any power this round?
+  // EA — track whether target used their power and on whom
   let outgoingEA = null;
-  if (outgoingEABase) {
-    const eaTargetId = outgoingEABase.targetId;
-    const wasTargeted = Object.entries(powerTargets).some(([actorIdStr, target]) => {
-      if (Number(actorIdStr) === outgoingEABase.watcherId) return false;
-      if (Array.isArray(target)) return target.includes(eaTargetId);
-      return target === eaTargetId;
-    });
-    outgoingEA = { ...outgoingEABase, wasTargeted };
-  }
-
-  // Compute Peon result: did target use their power? If yes, who was the target?
-  let outgoingPeon = null;
-  if (outgoingPeonBase) {
-    const peonTargetId = outgoingPeonBase.targetId;
-    const theirTarget = powerTargets[peonTargetId];
+  if (eaP && typeof pts[eaP.id] === 'number') {
+    const eaTargetId = pts[eaP.id];
+    const theirTarget = powerTargets[eaTargetId];
     const usedPower = theirTarget != null;
     let powerTargetName = null;
     if (usedPower) {
@@ -239,7 +218,7 @@ export function resolveRound(players, round, gameState) {
       const targetPlayer = byId(finalTargetId);
       powerTargetName = targetPlayer?.name ?? null;
     }
-    outgoingPeon = { ...outgoingPeonBase, usedPower, powerTargetName };
+    outgoingEA = { watcherId: eaP.id, targetId: eaTargetId, usedPower, powerTargetName };
   }
 
   // ── Step 10: Initialize Threat counts ────────────────────────────────────
@@ -274,6 +253,17 @@ export function resolveRound(players, round, gameState) {
   // Manager ×2 — add +1 to their chosen player's Threat target
   if (managerTargetId != null) {
     const boostedVote = threatVotes[managerTargetId];
+    if (boostedVote != null) {
+      const voteTarget = byId(boostedVote);
+      if (voteTarget && !voteTarget.isHighRisk) {
+        threatCounts[boostedVote] = (threatCounts[boostedVote] ?? 0) + 1;
+      }
+    }
+  }
+
+  // Minority Co-Founder ×2 — same mechanic as Manager
+  if (mcfTargetId != null) {
+    const boostedVote = threatVotes[mcfTargetId];
     if (boostedVote != null) {
       const voteTarget = byId(boostedVote);
       if (voteTarget && !voteTarget.isHighRisk) {
@@ -317,7 +307,7 @@ export function resolveRound(players, round, gameState) {
 
     if (atMax.length === 1) {
       const [targetId] = atMax[0];
-      if (maxCount >= effectiveThreshold(targetId) && targetId !== newPermanentlyProtectedId) {
+      if (maxCount >= effectiveThreshold(targetId)) {
         resolvedHighRiskThreat = targetId;
       }
     }
@@ -421,7 +411,6 @@ export function resolveRound(players, round, gameState) {
 
   return {
     updatedPlayers:           newPlayers,
-    newPermanentlyProtectedId,
     newJealousCoSHeldRole,
     resolvedHighRiskThreat,
     resolvedHighRiskFC,
@@ -429,11 +418,12 @@ export function resolveRound(players, round, gameState) {
     resolvedRestored,
     resolvedJealousInheritance,
     outgoingEA,
-    outgoingPeon,
     cfoResult,
     cosResult,
     activeCount: postActive,
     threshold:   postThreshold,
     threatCounts: { ...threatCounts }, // for post-round display
+    blockedPowerIds: [...blockedIds],  // actor IDs blocked by IT Guy
+    suckerSwap,                        // { actorId, t1, t2 } | null
   };
 }
