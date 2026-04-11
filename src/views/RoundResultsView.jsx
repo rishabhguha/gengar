@@ -1,10 +1,8 @@
 import { useEffect } from 'react';
 import { useGame, getLiveMajorityThreshold, shouldTriggerFinalVote } from '../context/GameContext.jsx';
 import { useVoiceContext } from '../context/VoiceContext.jsx';
-import { FACTION_COLOR } from '../game/constants.js';
 import {
   NO_HIGH_RISK as NO_HR, highRisk, restored, loanSharkTrigger, roundEndStatus,
-  EA_POSITIVE, EA_NEGATIVE, PEON_NEGATIVE, peonPositive,
 } from '../game/gengar.js';
 
 export default function RoundResultsView() {
@@ -15,7 +13,6 @@ export default function RoundResultsView() {
   const {
     resolvedHighRiskThreat, resolvedHighRiskFC,
     resolvedLoanSharkTriggered, resolvedRestored,
-    incomingEA, incomingPeon,
   } = round;
 
   const activeCount = players.filter(p => !p.isHighRisk).length;
@@ -32,14 +29,8 @@ export default function RoundResultsView() {
   const loanSharkName = resolvedLoanSharkTriggered != null
     ? players.find(p => p.id === resolvedLoanSharkTriggered)?.name : null;
 
-  const eaMsg   = incomingEA   ? (incomingEA.wasTargeted   ? EA_POSITIVE : EA_NEGATIVE) : null;
-  const peonMsg = incomingPeon ? (incomingPeon.usedPower ? peonPositive(incomingPeon.powerTargetName) : PEON_NEGATIVE) : null;
-
   useEffect(() => {
     async function announce() {
-      if (eaMsg)   await speak(eaMsg);
-      if (peonMsg) await speak(peonMsg);
-
       if (hrNames.length === 0 && !restoredName) {
         await speak(NO_HR);
       } else {
@@ -56,14 +47,6 @@ export default function RoundResultsView() {
   return (
     <div className="view">
       <div className="round-badge">Round {round.number} Results</div>
-
-      {(eaMsg || peonMsg) && (
-        <div className="card" style={{ borderColor: 'var(--accent-blue)', marginBottom: 16 }}>
-          <div className="power-label" style={{ marginBottom: 8 }}>Delayed messages</div>
-          {eaMsg   && <p style={{ color: 'var(--accent-blue)', margin: '4px 0' }}>{eaMsg}</p>}
-          {peonMsg && <p style={{ color: 'var(--accent-blue)', margin: '4px 0' }}>{peonMsg}</p>}
-        </div>
-      )}
 
       <div className="card" style={{ marginBottom: 16 }}>
         {hrNames.length === 0 && !restoredName ? (

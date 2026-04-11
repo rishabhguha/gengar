@@ -4,10 +4,12 @@ import { ELEVENLABS_MODEL, LOCAL_STORAGE_KEYS } from '../game/constants.js';
 export function useVoice() {
   const cacheRef = useRef(new Map()); // text → blob URL
   const currentAudioRef = useRef(null);
+  const _savedKey     = localStorage.getItem(LOCAL_STORAGE_KEYS.API_KEY)  || '';
+  const _savedVoice   = localStorage.getItem(LOCAL_STORAGE_KEYS.VOICE_ID) || '';
   const configRef = useRef({
-    apiKey: localStorage.getItem(LOCAL_STORAGE_KEYS.API_KEY) || '',
-    voiceId: localStorage.getItem(LOCAL_STORAGE_KEYS.VOICE_ID) || '',
-    useElevenLabs: false,
+    apiKey:        _savedKey,
+    voiceId:       _savedVoice,
+    useElevenLabs: !!(_savedKey && _savedVoice && _savedVoice !== 'custom'),
   });
 
   const setConfig = useCallback((apiKey, voiceId) => {
@@ -28,17 +30,35 @@ export function useVoice() {
 
   const speakWebSpeech = useCallback((text) => {
     return new Promise((resolve) => {
-      if (!window.speechSynthesis) {
-        resolve();
-        return;
+      if (!window.speechSynthesis) { resolve(); return; }
+
+      // Split into paragraphs — each gets its own utterance with a 350ms gap
+      const paragraphs = text.split(/\n\n+/).map(s => s.trim()).filter(Boolean);
+
+      const getVoice = () => {
+        const voices = window.speechSynthesis.getVoices();
+        return voices.find(v => /Daniel|Samantha|Google UK English Male|Alex/.test(v.name)) ?? null;
+      };
+
+      let idx = 0;
+      function speakNext() {
+        if (idx >= paragraphs.length) { resolve(); return; }
+        const utterance = new SpeechSynthesisUtterance(paragraphs[idx++]);
+        utterance.rate  = 0.73;
+        utterance.pitch = 0.95;
+        const v = getVoice();
+        if (v) utterance.voice = v;
+        utterance.onend   = () => setTimeout(speakNext, 500);
+        utterance.onerror = () => setTimeout(speakNext, 500);
+        window.speechSynthesis.speak(utterance);
       }
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 0.95;
-      utterance.pitch = 1.0;
-      utterance.onend = resolve;
-      utterance.onerror = resolve;
-      window.speechSynthesis.speak(utterance);
+
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length > 0) {
+        speakNext();
+      } else {
+        window.speechSynthesis.addEventListener('voiceschanged', speakNext, { once: true });
+      }
     });
   }, []);
 

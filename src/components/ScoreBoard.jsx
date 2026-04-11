@@ -19,7 +19,9 @@ export default function ScoreBoard() {
             <span className="scoreboard__name">{p.name}</span>
             {p.isHighRisk
               ? <span className="badge badge--hr">HIGH RISK</span>
-              : <span className="scoreboard__votes">{liveCounts[p.id] ?? 0}</span>
+              : <span className={`scoreboard__votes ${(liveCounts[p.id] ?? 0) > 0 ? 'has-votes' : ''}`}>
+                  {(liveCounts[p.id] ?? 0) > 0 ? liveCounts[p.id] : ''}
+                </span>
             }
           </li>
         ))}
