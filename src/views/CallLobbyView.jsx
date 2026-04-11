@@ -5,7 +5,7 @@ import { callPlayer, BEGIN_SUBMISSIONS } from '../game/gengar.js';
 
 export default function CallLobbyView() {
   const { state, dispatch } = useGame();
-  const { speak } = useVoiceContext();
+  const { speak, cancelCurrent } = useVoiceContext();
 
   const player   = getCurrentCallPlayer(state);
   const position = state.round.callIndex + 1;
@@ -17,6 +17,7 @@ export default function CallLobbyView() {
       ? BEGIN_SUBMISSIONS + ' ' + callPlayer(player.name)
       : callPlayer(player.name);
     speak(line);
+    return () => cancelCurrent();
   }, [player?.id]);
 
   if (!player) return null;

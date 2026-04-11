@@ -7,7 +7,7 @@ import {
 
 export default function RoundResultsView() {
   const { state, dispatch } = useGame();
-  const { speak } = useVoiceContext();
+  const { speak, cancelCurrent } = useVoiceContext();
 
   const { round, players, winResult } = state;
   const {
@@ -30,18 +30,20 @@ export default function RoundResultsView() {
     ? players.find(p => p.id === resolvedLoanSharkTriggered)?.name : null;
 
   useEffect(() => {
+    let cancelled = false;
+    const s = (text) => { if (!cancelled) return speak(text); };
     async function announce() {
       if (hrNames.length === 0 && !restoredName) {
-        await speak(NO_HR);
+        await s(NO_HR);
       } else {
-        for (const name of hrNames) await speak(highRisk(name));
-        if (loanSharkName)  await speak(loanSharkTrigger(loanSharkName));
-        if (restoredName)   await speak(restored(restoredName));
+        for (const name of hrNames) await s(highRisk(name));
+        if (loanSharkName)  await s(loanSharkTrigger(loanSharkName));
+        if (restoredName)   await s(restored(restoredName));
       }
-
-      await speak(roundEndStatus(activeCount, threshold));
+      await s(roundEndStatus(activeCount, threshold));
     }
     announce();
+    return () => { cancelled = true; cancelCurrent(); };
   }, []);
 
   return (

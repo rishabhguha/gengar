@@ -9,7 +9,7 @@ import { roundStart, roundStartWithMessages, eaPositive, EA_NEGATIVE } from '../
 
 export default function DiscussionView() {
   const { state, dispatch } = useGame();
-  const { speak } = useVoiceContext();
+  const { speak, cancelCurrent } = useVoiceContext();
   const { remaining, start, stop } = useTimer();
   const [logOpen, setLogOpen] = useState(false);
 
@@ -29,7 +29,7 @@ export default function DiscussionView() {
       : roundStart(round.number, mins);
     speak(text);
     start(DISCUSSION_DURATION, () => {});
-    return () => stop();
+    return () => { stop(); cancelCurrent(); };
   }, [round.number]);
 
   function handleStartCall() {

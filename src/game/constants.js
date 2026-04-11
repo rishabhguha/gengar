@@ -1,16 +1,16 @@
 // ── Phases ──────────────────────────────────────────────────────────────────
 export const PHASES = {
-  SETUP:      'setup',
-  INTRO:      'intro',
-  REVEAL:     'reveal',
-  RULES:      'rules',
+  SETUP: 'setup',
+  INTRO: 'intro',
+  REVEAL: 'reveal',
+  RULES: 'rules',
   DISCUSSION: 'discussion',
-  CALL:       'call',
-  HR_VOTE:    'hr_vote',
+  CALL: 'call',
+  HR_VOTE: 'hr_vote',
   RESOLUTION: 'resolution',
-  RESULTS:    'results',
+  RESULTS: 'results',
   FINAL_VOTE: 'final_vote',
-  GAME_OVER:  'game_over',
+  GAME_OVER: 'game_over',
 };
 
 export const REVEAL_SUB = { LOBBY: 'lobby', CARD: 'card' };
@@ -56,9 +56,8 @@ export const MAX_ROUNDS = 6;
 export const DISCUSSION_DURATION = 8 * 60; // seconds
 
 // ── Voice defaults (override these to skip the Setup UI fields) ───────────────
-export const DEFAULT_API_KEY =
-  'sk_7d35799fbe941806164ba81fe6fdce14d9a62d5023bed62b'; // paste your ElevenLabs API key here
-export const DEFAULT_VOICE_ID = 'TxGEqnHWrfWFTfGW9XjX'; // paste a voice ID here, or leave blank to use the dropdown
+export const DEFAULT_API_KEY = ''; // paste your ElevenLabs API key here
+export const DEFAULT_VOICE_ID = ''; // paste a voice ID here, or leave blank to use the dropdown
 
 // ── Voice / localStorage ──────────────────────────────────────────────────────
 export const LOCAL_STORAGE_KEYS = {

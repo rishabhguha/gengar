@@ -5,7 +5,7 @@ import { calculationFiller } from '../game/gengar.js';
 
 export default function ResolutionView() {
   const { dispatch } = useGame();
-  const { speak } = useVoiceContext();
+  const { speak, cancelCurrent } = useVoiceContext();
 
   useEffect(() => {
     const line = calculationFiller();
@@ -13,7 +13,7 @@ export default function ResolutionView() {
     const timer = setTimeout(() => {
       dispatch({ type: 'RESOLVE_ROUND' });
     }, 3000);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); cancelCurrent(); };
   }, []);
 
   return (

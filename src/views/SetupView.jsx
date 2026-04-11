@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useGame } from '../context/GameContext.jsx';
 import { useVoiceContext } from '../context/VoiceContext.jsx';
+import { getPublicRoster } from '../game/playerCount.js';
 import {
   PRESET_VOICES,
   LOCAL_STORAGE_KEYS,

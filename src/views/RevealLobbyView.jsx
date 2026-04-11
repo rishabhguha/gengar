@@ -5,7 +5,7 @@ import { callPlayer } from '../game/gengar.js';
 
 export default function RevealLobbyView() {
   const { state, dispatch } = useGame();
-  const { speak } = useVoiceContext();
+  const { speak, cancelCurrent } = useVoiceContext();
 
   const player   = state.players[state.round.revealIndex];
   const current  = state.round.revealIndex + 1;
@@ -13,6 +13,7 @@ export default function RevealLobbyView() {
 
   useEffect(() => {
     if (player) speak(callPlayer(player.name));
+    return () => cancelCurrent();
   }, [player?.id]);
 
   if (!player) return null;
