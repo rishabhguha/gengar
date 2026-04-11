@@ -11,6 +11,12 @@ const WIN_TEXT = {
   [FACTIONS.VANILLA]:  WIN_VANILLA,
 };
 
+const WINNER_KEY = {
+  [FACTIONS.FOUNDING]: 'founding',
+  [FACTIONS.VULTURES]: 'vultures',
+  [FACTIONS.VANILLA]:  'vanilla',
+};
+
 export default function FinalVoteView() {
   const { state, dispatch } = useGame();
   const { speak } = useVoiceContext();
@@ -22,13 +28,16 @@ export default function FinalVoteView() {
   const vt  = activePlayers.filter(p => p.faction === FACTIONS.VULTURES).length;
   const vm  = activePlayers.filter(p => p.faction === FACTIONS.VANILLA).length;
 
-  // Compute winner if not already set
+  // Always resolves — pure tie goes to founding (status quo holds)
   const winner = winResult?.winner ?? (() => {
     if (vm >= 1 && ft === vt) return FACTIONS.VANILLA;
     if (ft > vt + vm)         return FACTIONS.FOUNDING;
     if (vt + vm > ft)         return FACTIONS.VULTURES;
-    return null;
+    return FACTIONS.FOUNDING; // exact tie, no vanilla — defending team holds
   })();
+
+  const winnerColor = FACTION_COLOR[winner] ?? 'var(--electric-lilac)';
+  const winnerKey   = WINNER_KEY[winner] ?? 'founding';
 
   useEffect(() => {
     async function announce() {
@@ -38,61 +47,48 @@ export default function FinalVoteView() {
     announce();
   }, []);
 
-  const winnerColor = winner ? FACTION_COLOR[winner] : '#888';
-
   return (
-    <div className="view">
-      <div className="round-badge">Midnight</div>
+    <div className="final-vote-view">
 
-      <div className="card" style={{ textAlign: 'center', marginBottom: 16 }}>
-        <p style={{ color: 'var(--text-dim)', fontSize: '0.85rem', marginBottom: 8 }}>
-          Active players at final state
-        </p>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 24, marginBottom: 12 }}>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700, color: FACTION_COLOR[FACTIONS.FOUNDING] }}>{ft}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>Founding</div>
-          </div>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700, color: FACTION_COLOR[FACTIONS.VULTURES] }}>{vt}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>Vultures</div>
-          </div>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700, color: FACTION_COLOR[FACTIONS.VANILLA] }}>{vm}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>Vanilla</div>
-          </div>
+      {/* ── Winner banner ── */}
+      <div className={`final-winner-banner final-winner-banner--${winnerKey}`}>
+        <div className="final-winner-eyebrow">Winner</div>
+        <div className="final-winner-name" style={{ color: winnerColor }}>
+          {winner}
         </div>
-
-        {winner && (
-          <div style={{ marginTop: 16 }}>
-            <div style={{ color: 'var(--text-dim)', fontSize: '0.85rem', marginBottom: 4 }}>Winner</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 700, color: winnerColor }}>
-              {winner}
-            </div>
-          </div>
-        )}
-        {!winner && (
-          <div style={{ color: 'var(--text-dim)' }}>No winner determined.</div>
-        )}
+        <div className="final-winner-counts">
+          <span style={{ color: FACTION_COLOR[FACTIONS.FOUNDING] }}>{ft}F</span>
+          <span className="final-winner-counts__sep"> · </span>
+          <span style={{ color: FACTION_COLOR[FACTIONS.VULTURES] }}>{vt}V</span>
+          <span className="final-winner-counts__sep"> · </span>
+          <span style={{ color: FACTION_COLOR[FACTIONS.VANILLA] }}>{vm}VM</span>
+          <span className="final-winner-counts__label"> at midnight</span>
+        </div>
       </div>
 
-      <div style={{ marginTop: 8 }}>
-        <p style={{ color: 'var(--text-dim)', fontSize: '0.82rem', marginBottom: 8 }}>Active players</p>
-        {activePlayers.map(p => (
-          <div key={p.id} style={{
-            display: 'flex', justifyContent: 'space-between', padding: '6px 0',
-            borderBottom: '1px solid var(--border)',
-          }}>
-            <span>{p.name}</span>
-            <FactionBadge faction={p.faction} size="sm" />
-          </div>
-        ))}
+      {/* ── Active players ── */}
+      <div className="final-vote-players">
+        <div className="final-vote-players__label">At the table</div>
+        <div className="final-vote-players__list">
+          {activePlayers.map(p => (
+            <div key={p.id} className="final-vote-player-row">
+              <span className="final-vote-player-row__name">{p.name}</span>
+              <FactionBadge faction={p.faction} size="sm" />
+            </div>
+          ))}
+          {players.filter(p => p.isHighRisk).map(p => (
+            <div key={p.id} className="final-vote-player-row final-vote-player-row--hr">
+              <span className="final-vote-player-row__name">{p.name}</span>
+              <span className="badge badge--hr" style={{ fontSize: '0.58rem' }}>OUT</span>
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="spacer" />
       <div className="sticky-bottom">
         <button className="btn-primary" onClick={() => dispatch({ type: 'END_GAME' })}>
-          See Full Results →
+          Reveal All Roles →
         </button>
       </div>
     </div>

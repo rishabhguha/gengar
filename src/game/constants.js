@@ -1,14 +1,16 @@
 // ── Phases ──────────────────────────────────────────────────────────────────
 export const PHASES = {
-  SETUP: 'setup',
-  REVEAL: 'reveal',
+  SETUP:      'setup',
+  INTRO:      'intro',
+  REVEAL:     'reveal',
+  RULES:      'rules',
   DISCUSSION: 'discussion',
-  CALL: 'call',
-  HR_VOTE: 'hr_vote',
+  CALL:       'call',
+  HR_VOTE:    'hr_vote',
   RESOLUTION: 'resolution',
-  RESULTS: 'results',
+  RESULTS:    'results',
   FINAL_VOTE: 'final_vote',
-  GAME_OVER: 'game_over',
+  GAME_OVER:  'game_over',
 };
 
 export const REVEAL_SUB = { LOBBY: 'lobby', CARD: 'card' };

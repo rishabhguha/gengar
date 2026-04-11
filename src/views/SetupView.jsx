@@ -2,19 +2,7 @@ import { useState, useEffect } from 'react';
 import { useGame } from '../context/GameContext.jsx';
 import { useVoiceContext } from '../context/VoiceContext.jsx';
 import { PRESET_VOICES, LOCAL_STORAGE_KEYS } from '../game/constants.js';
-
-const FACTION_SPLITS = {
-  9:  '6 Founding · 2 Vultures · 1 Vanilla',
-  10: '6 Founding · 3 Vultures · 1 Vanilla',
-  11: '7 Founding · 3 Vultures · 1 Vanilla',
-  12: '8 Founding · 3 Vultures · 1 Vanilla',
-  13: '8 Founding · 3 Vultures · 2 Vanilla',
-  14: '9 Founding · 3 Vultures · 2 Vanilla',
-  15: '10 Founding · 4 Vultures · 1 Vanilla',
-  16: '11 Founding · 4 Vultures · 1 Vanilla',
-  17: '11 Founding · 4 Vultures · 2 Vanilla',
-  18: '11 Founding · 5 Vultures · 2 Vanilla',
-};
+import { getPublicRoster } from '../game/playerCount.js';
 
 export default function SetupView() {
   const { dispatch } = useGame();
@@ -36,7 +24,7 @@ export default function SetupView() {
   const filledNames = names.map(n => n.trim()).filter(Boolean);
   const count  = filledNames.length;
   const isValid = count >= 9 && count <= 18;
-  const split  = FACTION_SPLITS[count];
+  const rolePool = isValid ? [...getPublicRoster(count)].sort() : [];
 
   function updateName(i, val) {
     const next = [...names];
@@ -110,9 +98,16 @@ export default function SetupView() {
         )}
       </div>
 
-      {isValid && split && (
-        <div className="faction-preview">
-          {split}
+      {isValid && rolePool.length > 0 && (
+        <div className="role-pool">
+          <div className="role-pool__label">
+            Role pool · {rolePool.length} possible · {count} will be assigned
+          </div>
+          <div className="role-pool__chips">
+            {rolePool.map(r => (
+              <span key={r} className="role-pool__chip">{r}</span>
+            ))}
+          </div>
         </div>
       )}
 

@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { useGame, getCurrentCallPlayer } from '../context/GameContext.jsx';
 import { useVoiceContext } from '../context/VoiceContext.jsx';
-import ScoreBoard from '../components/ScoreBoard.jsx';
 import { callPlayer, BEGIN_SUBMISSIONS } from '../game/gengar.js';
 
 export default function CallLobbyView() {
@@ -23,24 +22,16 @@ export default function CallLobbyView() {
   if (!player) return null;
 
   return (
-    <div className="view">
-      <div className="round-badge">Round {state.round.number} · Call {position} of {total}</div>
-
-      <div style={{ textAlign: 'center', margin: '32px 0' }}>
-        <p style={{ color: 'var(--text-dim)', marginBottom: 8 }}>Now up:</p>
-        <div className="big-player-name">{player.name}</div>
-        <p className="info-text" style={{ marginTop: 8 }}>
-          {player.name}, take the device.<br />
-          Press Ready when no one can see the screen.
-        </p>
-      </div>
-
-      <ScoreBoard />
-
-      <div className="spacer" />
-      <div className="sticky-bottom">
-        <button className="btn-primary" onClick={() => dispatch({ type: 'CALL_READY' })}>
-          Ready
+    <div className="call-lobby-view">
+      <div className="call-lobby-content">
+        <p className="call-lobby-counter">{position} of {total}</p>
+        <div className="call-lobby-name">{player.name}</div>
+        <p className="call-lobby-hint">Come to the screen. Don't show anyone.</p>
+        <button
+          className="btn-primary call-lobby-btn"
+          onClick={() => dispatch({ type: 'CALL_READY' })}
+        >
+          I can see the screen
         </button>
       </div>
     </div>
